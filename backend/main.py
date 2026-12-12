@@ -106,11 +106,25 @@ def calculate_stat_effects(assessments):
 
 @app.route('/update_stats', methods=['POST'])
 def update_stats():
-    data = request.form['stats']
-    print(data)
-    data = json.loads(data)
-    print('DATAINJSON',data)
-    updated_stats = calculate_stat_effects(data)
+    # The game posts a JSON object. The profile posts a JSON-encoded form field.
+    try:
+        if request.is_json:
+            payload = request.get_json(silent=True)
+            rows = payload.get("assessments") if isinstance(payload, dict) else None
+        else:
+            rows = json.loads(request.form.get("stats", ""))
+    except (ValueError, RecursionError):
+        rows = None
+
+    if not isinstance(rows, list):
+        return jsonify(error="Expected an assessment list"), 400
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict) or not all(
+            isinstance(row.get(key), str) for key in ("assessment_type", "assignment_type")
+        ):
+            return jsonify(error=f"Invalid assessment at index {index}"), 400
+
+    updated_stats = calculate_stat_effects(rows)
     return jsonify(updated_stats)
 
 
